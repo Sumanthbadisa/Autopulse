@@ -45,12 +45,46 @@ flowchart LR
 
 ## ⚙️ How It Works
 
-1. **Telemetry Simulation (`AutoPulseSimulator` Lambda):** Generates a structured 13-parameter ECU snapshot (`rpm`, `engine_temp_c`, `battery_v`, `brake_pressure_bar`, `brake_status`, `steering_angle_deg`, `steering_torque_nm`, `vehicle_speed_kmph`, 4-wheel `tyre_pressure_psi`, `oil_life_percent`, `brake_fluid_level_percent`, `coolant_level_percent`).
-2. **Hybrid ML + Rule Inference:**
-   * **150-Tree Random Forest (`rf_model.json`):** Evaluates the full 13-feature vector in-memory to predict overall vehicle condition (`NORMAL`, `WARNING`, or `FAILURE_RISK`) with normalized class probabilities.
-   * **Deterministic Rule Engine:** Evaluates individual subsystem thresholds to produce actionable alerts with `severity`, `reason`, `recommendedAction`, and `estimatedServiceWindow`.
-3. **Cloud Persistence (`AutoPulseReadings`):** Stores each timestamped JSON record in DynamoDB (`PK: vehicleId`, `SK: timestamp`).
-4. **REST API & Dashboard (`AutoPulseReadAPI` + React):** Converts DynamoDB `Decimal` values to standard JSON over `GET /vehicle/latest?vehicleId=AP-001` and renders four dedicated views on manual refresh.
+### 1️⃣ Write Path: Simulation, ML Inference & Persistence
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Op as Operator
+    participant Sim as AutoPulseSimulator<br/>(AWS Lambda)
+    participant RF as Random Forest<br/>(150 Trees)
+    participant Rule as Rule Engine
+    participant DB as DynamoDB<br/>(AutoPulseReadings)
+
+    Op->>Sim: Invoke ManualVehicleTest (AP-001)
+    Sim->>Sim: Generate 13 ECU telemetry parameters
+    Sim->>RF: Pass 13-feature vector
+    RF-->>Sim: Overall condition (NORMAL / WARNING / FAILURE_RISK) + probabilities
+    Sim->>Rule: Check component thresholds
+    Rule-->>Sim: Structured alerts (severity, reason, action, window)
+    Sim->>DB: PutItem (PK: vehicleId, SK: ISO-8601 timestamp)
+    DB-->>Sim: Stored (HTTP 200)
+```
+
+### 2️⃣ Read Path: API Retrieval & Dashboard Refresh
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Dashboard User
+    participant UI as React + Vite<br/>(4-View Dashboard)
+    participant API as API Gateway<br/>(AutoPulseAPI)
+    participant Read as AutoPulseReadAPI<br/>(AWS Lambda)
+    participant DB as DynamoDB<br/>(AutoPulseReadings)
+
+    User->>UI: Click "Refresh"
+    UI->>API: GET /vehicle/latest?vehicleId=AP-001
+    API->>Read: Forward proxy request
+    Read->>DB: Query latest timestamp for AP-001
+    DB-->>Read: Return newest CDR v2 item
+    Read->>Read: Convert Decimal values to JSON numbers
+    Read-->>API: JSON payload + CORS headers (HTTP 200)
+    API-->>UI: Return telemetry & alerts
+    UI-->>User: Render Overview, Sensors, Maintenance & ML Diagnostics
+```
 
 <details>
 <summary><b>🔍 Click to inspect a sample CDR v2 JSON telemetry payload (Test Case TC-01)</b></summary>
@@ -120,9 +154,35 @@ The **AutoPulse Vehicle Intelligence** frontend organizes telemetry into four in
 
 ---
 
+## 🚀 Local Frontend Setup
 
+```bash
+# 1. Navigate to the frontend directory
+cd frontend
 
+# 2. Install dependencies
+npm install
 
+# 3. Configure your API Gateway endpoint in .env
+echo "VITE_API_BASE_URL=[https://1o8hbd9jq1.execute-api.ap-southeast-2.amazonaws.com/prod](https://1o8hbd9jq1.execute-api.ap-southeast-2.amazonaws.com/prod)" > .env
+
+# 4. Start the local development server
+npm run dev
+```
+
+---
+
+## 📂 Repository Structure
+
+```text
+Autopulse/
+├── backend/                # AWS Lambda simulator & read-API handler source code
+├── frontend/               # React + Vite single-page dashboard application
+├── OUTPUT SCREENSHOTS/     # AWS Lambda, DynamoDB, and Dashboard UI verification captures
+└── ProjectReport/          # Final B.Tech Capstone Report & documentation
+```
+
+---
 
 ## 👥 Team & Project Identity (Batch 13)
 
