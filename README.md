@@ -142,35 +142,9 @@ The **AutoPulse Vehicle Intelligence** frontend organizes telemetry into four in
 
 ---
 
-## 📊 Observed Prototype Metrics
 
-| Metric | Observed Value | Notes |
-| :--- | :--- | :--- |
-| **Warm Lambda Duration** | `360.05 ms` | Well within `< 500 ms` target (`TC-01`) |
-| **Cold-Start Init Time** | `496.70 ms` | Total billed duration `857 ms` |
-| **Peak Memory Usage** | `105 MB / 128 MB` | `82%` utilization with embedded `rf_model.json` |
-| **Average Record Size** | `904.17 Bytes` | Stored in on-demand DynamoDB (`ap-southeast-2`) |
-| **API Response** | `HTTP 200 OK` | `GET /vehicle/latest?vehicleId=AP-001` with CORS |
 
----
 
-## 🚀 Local Frontend Setup
-
-```bash
-# 1. Navigate to the frontend directory
-cd frontend
-
-# 2. Install dependencies
-npm install
-
-# 3. Configure your API Gateway endpoint in .env
-echo "VITE_API_BASE_URL=[https://1o8hbd9jq1.execute-api.ap-southeast-2.amazonaws.com/prod](https://1o8hbd9jq1.execute-api.ap-southeast-2.amazonaws.com/prod)" > .env
-
-# 4. Start the local development server
-npm run dev
-```
-
----
 
 ## 📂 Repository Structure
 
@@ -192,7 +166,7 @@ Autopulse/
 
 | Name | Roll Number | Key Contributions |
 | :--- | :--- | :--- |
-| **B. Sumanth** *(Team Lead)* | `2300030061` | System Architecture, `AutoPulseSimulator` Lambda, 13-Param Telemetry, DynamoDB Schema |
+| **B. Sumanth**  | `2300030061` | System Architecture, `AutoPulseSimulator` Lambda, 13-Param Telemetry, DynamoDB Schema |
 | **S. Sai Datta Kiran** | `2300030654` | Synthetic Dataset, 150-Tree Random Forest (`rf_model.json`), `AutoPulseReadAPI`, API Gateway |
 | **Ch. Neelakshi Sravya** | `2300032735` | React + Vite UI/UX, Overview KPIs, Vehicle Sensors View, REST Integration |
 | **R. Mahima Varshini** | `2300031837` | Maintenance View, Health Indicators, ML Diagnostics Visuals, Testing (`TC-01`–`TC-04`) |
