@@ -145,19 +145,6 @@ The **AutoPulse Vehicle Intelligence** frontend organizes telemetry into four in
 
 
 
-
-## 📂 Repository Structure
-
-```text
-Autopulse/
-├── backend/                # AWS Lambda simulator & read-API handler source code
-├── frontend/               # React + Vite single-page dashboard application
-├── OUTPUT SCREENSHOTS/     # AWS Lambda, DynamoDB, and Dashboard UI verification captures
-└── ProjectReport/          # Final B.Tech Capstone Report & documentation
-```
-
----
-
 ## 👥 Team & Project Identity (Batch 13)
 
 * **Institution:** Koneru Lakshmaiah Education Foundation (KLEF), Department of CSE
