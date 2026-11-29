@@ -120,35 +120,9 @@ The **AutoPulse Vehicle Intelligence** frontend organizes telemetry into four in
 
 ---
 
-## 🚀 Local Frontend Setup
 
-```bash
-# 1. Navigate to the frontend directory
-cd frontend
 
-# 2. Install dependencies
-npm install
 
-# 3. Configure your API Gateway endpoint in .env
-echo "VITE_API_BASE_URL=https://1o8hbd9jq1.execute-api.ap-southeast-2.amazonaws.com/prod" > .env
-
-# 4. Start the local development server
-npm run dev
-```
-
----
-
-## 📂 Repository Structure
-
-```text
-Autopulse/
-├── backend/                # AWS Lambda simulator & read-API handler source code
-├── frontend/               # React + Vite single-page dashboard application
-├── OUTPUT SCREENSHOTS/     # AWS Lambda, DynamoDB, and Dashboard UI verification captures
-└── ProjectReport/          # Final B.Tech Capstone Report & documentation
-```
-
----
 
 ## 👥 Team & Project Identity (Batch 13)
 
