@@ -1,0 +1,356 @@
+
+import json
+import random
+from decimal import Decimal
+from datetime import datetime, timezone
+from pathlib import Path
+
+import boto3
+
+TABLE_NAME = "AutoPulseReadings"
+VEHICLE_ID = "AP-001"
+MODEL_PATH = Path(__file__).with_name("rf_model.json")
+
+dynamodb = boto3.resource("dynamodb")
+table = dynamodb.Table(TABLE_NAME)
+
+# Keep the existing exported Random Forest model.
+with MODEL_PATH.open("r", encoding="utf-8") as model_file:
+    RF_MODEL = json.load(model_file)
+
+FEATURES = RF_MODEL["features"]
+CLASSES = RF_MODEL["classes"]
+TREES = RF_MODEL["trees"]
+
+
+def simulate_vehicle_reading():
+    """Generate one simulated multi-ECU vehicle reading."""
+    return {
+        "vehicleId": VEHICLE_ID,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+
+        # Existing Random Forest features: keep their names unchanged.
+        "rpm": random.randint(1200, 5000),
+        "engine_temp_c": round(random.uniform(70, 115), 2),
+        "battery_v": round(random.uniform(10.8, 14.5), 2),
+        "brake_pressure_bar": round(random.uniform(0, 100), 2),
+        "brake_status": random.choice(
+            ["NORMAL", "NORMAL", "NORMAL", "APPLIED"]
+        ),
+        "steering_angle_deg": round(random.uniform(-45, 45), 2),
+        "steering_torque_nm": round(random.uniform(1, 18), 2),
+        "vehicle_speed_kmph": round(random.uniform(0, 120), 2),
+
+        # New simulated maintenance-related readings.
+        # These are synthetic prototype values, not real sensor data.
+        "tyre_pressure_psi": {
+            "front_left": round(random.uniform(24, 36), 1),
+            "front_right": round(random.uniform(24, 36), 1),
+            "rear_left": round(random.uniform(24, 36), 1),
+            "rear_right": round(random.uniform(24, 36), 1),
+        },
+        "oil_life_percent": random.randint(5, 100),
+        "brake_fluid_level_percent": random.randint(10, 100),
+        "coolant_level_percent": random.randint(15, 100),
+    }
+
+
+def predict_tree(tree, feature_values):
+    """Evaluate a decision tree from the exported JSON model."""
+    node_index = 0
+
+    while True:
+        node = tree[node_index]
+        feature_index = node["feature"]
+
+        if feature_index < 0:
+            return node["counts"]
+
+        if feature_values[feature_index] <= node["threshold"]:
+            node_index = node["left"]
+        else:
+            node_index = node["right"]
+
+
+def predict_random_forest(reading):
+    """Run inference using the existing exported Random Forest."""
+    values = [float(reading[name]) for name in FEATURES]
+    totals = [0.0] * len(CLASSES)
+
+    for tree in TREES:
+        counts = predict_tree(tree, values)
+        total = sum(counts)
+
+        if total > 0:
+            for index, count in enumerate(counts):
+                totals[index] += count / total
+
+    if not TREES:
+        raise ValueError("The Random Forest model contains no trees.")
+
+    probabilities = {
+        CLASSES[index]: round(totals[index] / len(TREES), 4)
+        for index in range(len(CLASSES))
+    }
+
+    prediction = max(probabilities, key=probabilities.get)
+    return prediction, probabilities
+
+
+def generate_maintenance_alerts(reading):
+    """
+    Generate component-specific prototype alerts from this reading.
+
+    These are threshold-based checks, not predictions of exact
+    future failure dates. Thresholds must be validated for a real vehicle.
+    """
+    alerts = []
+
+    def add_alert(
+        component,
+        severity,
+        title,
+        reason,
+        action,
+        service_window,
+    ):
+        alerts.append({
+            "component": component,
+            "severity": severity,
+            "title": title,
+            "reason": reason,
+            "recommendedAction": action,
+            "estimatedServiceWindow": service_window,
+        })
+
+    # 1. Engine overheating checks.
+    temp = reading["engine_temp_c"]
+
+    if temp >= 110:
+        add_alert(
+            "Engine",
+            "CRITICAL",
+            "Possible engine overheating",
+            f"Simulated engine temperature is {temp} °C.",
+            "If overheating is indicated, stop safely and allow the "
+            "engine to cool. Arrange a cooling-system inspection. "
+            "Never open a hot radiator cap.",
+            "Immediate assessment",
+        )
+    elif temp >= 100:
+        add_alert(
+            "Engine",
+            "WARNING",
+            "Elevated engine temperature",
+            f"Simulated engine temperature is {temp} °C.",
+            "Check coolant level when safe and arrange a cooling-system "
+            "inspection if the reading remains elevated.",
+            "Inspect soon if the reading persists",
+        )
+
+    # 2. Individual tyre-pressure checks.
+    # Example thresholds only; use the vehicle's placard specification
+    # for any real vehicle.
+    tyres = reading["tyre_pressure_psi"]
+
+    for tyre_name, pressure in tyres.items():
+        readable_name = tyre_name.replace("_", " ").title()
+
+        if pressure < 25:
+            add_alert(
+                "Tyres",
+                "CRITICAL",
+                f"Very low tyre pressure: {readable_name}",
+                f"Simulated pressure is {pressure} PSI.",
+                "Check pressure with a suitable gauge and inflate to "
+                "the vehicle manufacturer's specified cold pressure. "
+                "Inspect for a puncture or leak.",
+                "Check immediately",
+            )
+        elif pressure < 28:
+            add_alert(
+                "Tyres",
+                "WARNING",
+                f"Low tyre pressure: {readable_name}",
+                f"Simulated pressure is {pressure} PSI.",
+                "Verify the pressure against the vehicle placard and "
+                "inspect for leakage or a puncture.",
+                "Check before normal use",
+            )
+        elif pressure > 36:
+            add_alert(
+                "Tyres",
+                "WARNING",
+                f"High tyre pressure: {readable_name}",
+                f"Simulated pressure is {pressure} PSI.",
+                "Verify the cold tyre pressure against the "
+                "manufacturer's recommended specification.",
+                "Check before the next journey",
+            )
+
+    # 3. Engine-oil maintenance reminders.
+    # Oil life is simulated; real oil condition needs suitable data.
+    oil_life = reading["oil_life_percent"]
+
+    if oil_life <= 10:
+        add_alert(
+            "Engine Oil",
+            "WARNING",
+            "Engine oil maintenance may be due",
+            f"Simulated remaining oil life is {oil_life}%.",
+            "Check oil level and service history. Arrange an oil and "
+            "filter service according to the manufacturer's schedule.",
+            "Service soon",
+        )
+    elif oil_life <= 20:
+        add_alert(
+            "Engine Oil",
+            "INFO",
+            "Engine oil service approaching",
+            f"Simulated remaining oil life is {oil_life}%.",
+            "Review the vehicle maintenance schedule and plan the next "
+            "oil service.",
+            "Plan upcoming maintenance",
+        )
+
+    # 4. Brake-fluid checks.
+    # This simulated percentage is not a real braking-system diagnosis.
+    brake_fluid = reading["brake_fluid_level_percent"]
+
+    if brake_fluid < 20:
+        add_alert(
+            "Braking System",
+            "CRITICAL",
+            "Possible low brake-fluid level",
+            f"Simulated brake-fluid level is {brake_fluid}%.",
+            "Arrange an immediate braking-system inspection. If the "
+            "brake warning light is on or braking is impaired, stop "
+            "safely and do not continue driving.",
+            "Immediate assessment",
+        )
+    elif brake_fluid < 35:
+        add_alert(
+            "Braking System",
+            "WARNING",
+            "Brake-fluid level needs checking",
+            f"Simulated brake-fluid level is {brake_fluid}%.",
+            "Verify the actual reservoir level and have the system "
+            "checked for leaks or wear.",
+            "Check promptly",
+        )
+
+    # 5. Coolant-level checks.
+    coolant = reading["coolant_level_percent"]
+
+    if coolant < 25:
+        add_alert(
+            "Cooling System",
+            "WARNING",
+            "Possible low coolant level",
+            f"Simulated coolant level is {coolant}%.",
+            "When the engine is cool, check the coolant level and "
+            "arrange an inspection for leaks.",
+            "Check soon",
+        )
+
+    # 6. Preserve the original Random Forest classification.
+    if reading["prediction"] == "FAILURE_RISK":
+        add_alert(
+            "Vehicle",
+            "WARNING",
+            "Random Forest indicates elevated risk",
+            "The existing model classified this reading as FAILURE_RISK.",
+            "Review the sensor readings and arrange a diagnostic "
+            "inspection. This prototype classification is not a "
+            "confirmed vehicle fault.",
+            "Review promptly",
+        )
+    elif reading["prediction"] == "WARNING":
+        add_alert(
+            "Vehicle",
+            "INFO",
+            "Random Forest indicates a warning",
+            "The existing model classified this reading as WARNING.",
+            "Review the readings and investigate persistent abnormal "
+            "values.",
+            "Review at the next diagnostic check",
+        )
+
+    return alerts
+
+
+def convert_floats_to_decimal(value):
+    """Convert floats recursively because DynamoDB rejects Python floats."""
+    if isinstance(value, float):
+        return Decimal(str(value))
+
+    if isinstance(value, dict):
+        return {
+            key: convert_floats_to_decimal(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [
+            convert_floats_to_decimal(item)
+            for item in value
+        ]
+
+    return value
+
+
+def convert_decimals_for_json(value):
+    """Convert Decimal values recursively into JSON-compatible numbers."""
+    if isinstance(value, Decimal):
+        return float(value)
+
+    if isinstance(value, dict):
+        return {
+            key: convert_decimals_for_json(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [
+            convert_decimals_for_json(item)
+            for item in value
+        ]
+
+    return value
+
+
+def lambda_handler(event, context):
+    reading = simulate_vehicle_reading()
+
+    # Run the existing exported Random Forest model.
+    prediction, probabilities = predict_random_forest(reading)
+
+    reading["prediction"] = prediction
+    reading["predictionProbabilities"] = probabilities
+    reading["mlModel"] = "RandomForestClassifier-150-trees"
+    reading["processingStatus"] = "READY_FOR_CLOUD"
+
+    # Add component-specific prototype maintenance alerts.
+    reading["maintenanceAlerts"] = generate_maintenance_alerts(reading)
+    reading["maintenanceAlertCount"] = len(reading["maintenanceAlerts"])
+
+    # Save the complete reading to the existing DynamoDB table.
+    table.put_item(Item=convert_floats_to_decimal(reading))
+
+    response_reading = convert_decimals_for_json(reading)
+
+    print("Saved AutoPulse reading:", json.dumps(response_reading))
+
+    return {
+        "statusCode": 200,
+        "headers": {
+            "Content-Type": "application/json"
+        },
+        "body": json.dumps({
+            "message": (
+                "Vehicle reading, Random Forest prediction, and "
+                "maintenance alerts saved successfully"
+            ),
+            "reading": response_reading,
+        }),
+    }
