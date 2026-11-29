@@ -156,4 +156,4 @@ The **AutoPulse Vehicle Intelligence** frontend organizes telemetry into four in
 | **B. Sumanth**  | `2300030061` | System Architecture, `AutoPulseSimulator` Lambda, 13-Param Telemetry, DynamoDB Schema |
 | **S. Sai Datta Kiran** | `2300030654` | Synthetic Dataset, 150-Tree Random Forest (`rf_model.json`), `AutoPulseReadAPI`, API Gateway |
 | **Ch. Neelakshi Sravya** | `2300032735` | React + Vite UI/UX, Overview KPIs, Vehicle Sensors View, REST Integration |
-| **R. Mahima Varshini** | `2300031837` | Maintenance View, Health Indicators, ML Diagnostics Visuals, Testing (`TC-01`–`TC-04`) |
+| **R. Mahima Varshini** | `2300031837` | Maintenance View, Health Indicators, ML Diagnostics Visuals|
